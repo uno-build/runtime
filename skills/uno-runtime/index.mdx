@@ -1,0 +1,47 @@
+---
+title: Introduction
+---
+
+import styles from './index.module.css'
+
+**uno** is a lightweight native JavaScript runtime for WebGPU. It lets you run JavaScript games and interactive apps natively without a browser, WebView, or Chromium.
+
+Because **uno** implements core Web APIs to match browser behavior, WebGPU code written for the web runs natively without changes. Use raw WebGPU or bring existing WebGPU-compatible engines and libraries like Three.js, Babylon.js, PlayCanvas, or PixiJS.
+
+[uno/ui](../ui/index.mdx) is the default UI system, but it's entirely optional. You can use any UI system that renders through WebGPU.
+
+## Key Features
+
+- **Native rendering**: No WebViews. No browser. No Electron.
+- **Cross-platform**: Build for iOS, Android, macOS, Windows and Linux.
+- **OTA Updates**: Update your app over the air without requiring users to download a new version.
+- **Lightweight**: A basic WebGPU triangle is 13 MB on iOS.
+- **Familiar APIs**: Use WebGPU, Web Audio, WebSockets or fetch() just like on the web.
+
+## Supported Platforms
+
+| Platform    | Minimum Version                                     | JS Engine | WebGPU Backend     |
+| ----------- | --------------------------------------------------- | --------- | ------------------ |
+| **iOS**     | iOS 16                                              | Hermes    | Dawn (Metal)       |
+| **Android** | Android 9 (API 28)                                  | Hermes    | Dawn (Vulkan)      |
+| **macOS**   | <span className={styles.pending}>Coming soon</span> | Hermes    | Dawn (Metal)       |
+| **Windows** | <span className={styles.pending}>Coming soon</span> | Hermes    | Dawn (Direct3D 12) |
+| **Linux**   | <span className={styles.pending}>Coming soon</span> | Hermes    | Dawn (Vulkan)      |
+| **Web**     | WebGPU-compatible browser                           | Browser   | Browser            |
+
+> Android requires a device with Vulkan 1.1 support.
+
+## APIs
+
+- **[Host API](./host-api/ios.mdx)**: Embed and drive the **uno** runtime from an [iOS](./host-api/ios.mdx) (`uno.xcframework`) or [Android](./host-api/android.mdx) (`build.uno:runtime`) host app — attach a rendering surface, deliver display vsync frames, forward input and lifecycle events, and evaluate bundles. Prebuilt binaries are available on [GitHub Releases ↗](https://github.com/uno-build/runtime/releases).
+- **[JavaScript API](./api/app.mdx)**: Runtime-specific APIs imported from `'uno'` (`@uno.build/runtime`), with automatic native and web implementations for `App`, `Platform`, `Canvas`, `Screen`, `VirtualKeyboard`, and `Memory`.
+- **[Browser APIs](./web-apis/globals.mdx)**: Standard Web APIs implemented on the global object to match browser behavior (`WebGPU`, `fetch()`, `WebSocket`, `Web Audio`, `localStorage`, `requestAnimationFrame()`, events) so web code and engines run natively without platform-specific wrappers.
+- **[Custom Modules](./custom-modules/ios.mdx)**: Expose your own native features from the host app to JavaScript and look them up with `NativeModules.get(name)` (returns `undefined` on the web or when omitted).
+
+## Agent Skill
+
+```bash command
+npx skills add uno-build/runtime --skill uno-runtime
+```
+
+[View on GitHub ↗](https://github.com/uno-build/runtime)

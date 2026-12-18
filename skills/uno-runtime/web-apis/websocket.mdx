@@ -1,0 +1,28 @@
+---
+title: WebSocket
+---
+
+A WebSocket connection requires an absolute server URL.
+
+```js
+const socket = new WebSocket('wss://example.com/game')
+socket.binaryType = 'arraybuffer'
+
+socket.onopen = () => socket.send(new Uint8Array([1, 2]))
+socket.onmessage = event => console.log(event.data)
+socket.onclose = event => console.log(event.code, event.reason)
+```
+
+## Messages
+
+- Wait for `open` before calling `send()`. Sending while connecting throws `InvalidStateError`.
+- Send strings as text. Send `Blob`, `ArrayBuffer` or typed arrays as binary data.
+- Binary messages arrive as `Blob` by default. Set `binaryType` to `'arraybuffer'` for raw bytes.
+- `bufferedAmount` tracks outgoing bytes waiting to be sent.
+
+Read incoming data from `MessageEvent.data`. Call `socket.close(1000, 'Leaving')` to disconnect. The `CloseEvent` reports `code`, `reason` and `wasClean`. A failed connection fires `error` followed by `close`.
+
+## Limitations
+
+- Use an absolute `wss:` or `ws:` URL. Relative URLs throw `SyntaxError`.
+- On iOS, `close()` can finish before the server replies.

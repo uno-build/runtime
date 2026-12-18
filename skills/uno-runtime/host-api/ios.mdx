@@ -1,0 +1,169 @@
+---
+title: iOS
+---
+
+On iOS, the runtime ships as [`uno.xcframework` ↗](https://github.com/uno-build/runtime/releases) (iOS 16+, `arm64` devices and `arm64` / `x86_64` simulators). Its public header `<uno/runtime.h>` provides both a C API (`uno_runtime_*`) and the `UnoRuntime` C++ wrapper used from Objective-C++.
+
+## Setup
+
+1. Add `uno.xcframework` to **Frameworks, Libraries, and Embedded Content** on your app target as **Embed & Sign**.
+2. Include `<uno/runtime.h>` in Objective-C++ (`.mm`) or C++ files, or `import uno` from Swift to access the C API.
+3. To install [custom modules](../custom-modules/ios.mdx), also include `<uno/module.h>` and add the `Headers` directory of `uno.framework` to your header search paths so it can resolve `<jsi/jsi.h>`.
+
+> When running in the iOS Simulator, disable Metal API validation before starting the runtime (`setenv("METAL_DEVICE_WRAPPER_TYPE", "0", 1)`).
+
+## Basic Usage
+
+```objective-cpp
+#import <UIKit/UIKit.h>
+#import <QuartzCore/CAMetalLayer.h>
+#include <uno/runtime.h>
+#include <unistd.h>
+#include <cstring>
+
+static UnoRuntime runtime;
+
+@interface UnoSurfaceView : UIView
+@end
+
+@implementation UnoSurfaceView
++ (Class)layerClass { return [CAMetalLayer class]; }
+
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  runtime.resizeSurface(self.bounds.size.width, self.bounds.size.height, UIScreen.mainScreen.scale);
+}
+@end
+
+@interface AppViewController : UIViewController
+@property (nonatomic, strong) UnoSurfaceView* surfaceView;
+@property (nonatomic, strong) CADisplayLink* displayLink;
+@end
+
+@implementation AppViewController
+
+- (void)viewDidLoad {
+  [super viewDidLoad];
+
+  NSURL* dataDir = [[NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
+                                                         inDomains:NSUserDomainMask].firstObject
+      URLByAppendingPathComponent:NSBundle.mainBundle.bundleIdentifier isDirectory:YES];
+
+  runtime = UnoRuntime({
+    .resources = NSBundle.mainBundle.resourcePath.fileSystemRepresentation,
+    .data = dataDir.fileSystemRepresentation,
+  });
+
+  // Register callbacks before start(). All callbacks run on the JS thread.
+  runtime.onConsole([](void*, const char* msg) { write(STDOUT_FILENO, msg, std::strlen(msg)); }, nullptr);
+  runtime.onError([](void*, const char* msg) { write(STDOUT_FILENO, msg, std::strlen(msg)); }, nullptr);
+  runtime.onReady([](void*) {
+    @autoreleasepool {
+      NSData* bundle = [NSData dataWithContentsOfFile:
+        [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"dist/bundle/native.hbc"]];
+      runtime.evaluate((const uint8_t*)bundle.bytes, bundle.length, "dist/bundle/native.hbc");
+    }
+  }, nullptr);
+
+  // Optional: install custom modules before start().
+  // runtime.installModule("mymodule", std::make_unique<AppMyModule>());
+
+  if (!runtime.start()) {
+    runtime = {};
+    return;
+  }
+
+  // Attach a CAMetalLayer-backed UIView surface (size in points).
+  self.surfaceView = [[UnoSurfaceView alloc] initWithFrame:self.view.bounds];
+  self.surfaceView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  self.surfaceView.multipleTouchEnabled = YES;
+  self.surfaceView.layer.opaque = YES;
+  [self.view addSubview:self.surfaceView];
+
+  runtime.setSurface({
+    .handle = (__bridge void*)self.surfaceView.layer,
+    .width = self.surfaceView.bounds.size.width,
+    .height = self.surfaceView.bounds.size.height,
+    .pixel_ratio = UIScreen.mainScreen.scale,
+  });
+  runtime.setOrientation(UNO_ORIENTATION_PORTRAIT_PRIMARY);
+
+  // Drive animation frames at the display's vsync.
+  self.displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(onFrame:)];
+  [self.displayLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+- (void)onFrame:(CADisplayLink*)link {
+  runtime.frame(link.timestamp);
+}
+
+@end
+```
+
+## Lifecycle and Evaluation
+
+| Method | Behavior |
+| --- | --- |
+| `UnoRuntime(const uno_runtime_options&)` | Creates a runtime with `resources` and `data` paths. Evaluates to `false` if the JS engine fails to start |
+| `installModule(name, std::unique_ptr<UnoModule>)` | Installs a [custom module](../custom-modules/ios.mdx) before `start()`. Returns `false` if the name is already registered or installation fails |
+| `start()` | Initializes built-in and installed custom modules. Returns `false` on failure |
+| `evaluate(bytes, size, name)` | Evaluates Hermes bytecode or JS source. `name` is used in stack traces. Returns `false` if evaluation throws |
+| `destroy(callback, user_data)` | Destroys the runtime asynchronously on another thread and invokes `callback` when finished |
+| `runtime = {}` | Destroys the runtime synchronously and waits until teardown completes |
+| `uno_runtime_version()` | Returns the runtime release version string (or `"dev"`) |
+
+> Only one runtime can be alive at a time. Wait for `destroy()` to finish (or destroy synchronously) before creating a new `UnoRuntime`.
+
+## Callbacks
+
+Register all callbacks before calling `start()`. Strings passed to callbacks are valid only until the callback returns.
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `onConsole(cb, user_data)` | `(void*, const char*)` | Receives `console.*` output |
+| `onError(cb, user_data)` | `(void*, const char*)` | Receives uncaught JS exceptions, unhandled promise rejections, and runtime errors |
+| `onReady(cb, user_data)` | `(void*)` | Fires once all modules are ready; evaluate the app bundle here |
+| `onFirstFrame(cb, user_data)` | `(void*)` | Fires once after the first frame is presented on the surface |
+| `onOrientation(cb, user_data)` | `(void*, const char*)` | Fires when JS calls `Screen.setOrientation()` with `"any"`, `"portrait"`, `"portrait-primary"`, `"portrait-secondary"`, `"landscape"`, `"landscape-primary"`, or `"landscape-secondary"` |
+| `onKeyboard(cb, user_data)` | `(void*, const uno_keyboard_session*)` | Fires when JS calls `VirtualKeyboard.open()`, or with `nullptr` on `VirtualKeyboard.close()` |
+
+When the process is launched with `UNO_CDP=true`, `onConsole` and `onError` emit Chrome DevTools Protocol JSON text sequence records (`0x1E` + JSON + `\n`) instead of plain text.
+
+## Surface and Frames
+
+Use a `UIView` whose `+layerClass` returns `[CAMetalLayer class]`. Dimensions are in points.
+
+| Method | Behavior |
+| --- | --- |
+| `setSurface(const uno_surface&)` | Attaches or reconfigures a `CAMetalLayer` (`handle`, `width`, `height`, `pixel_ratio`). Call again in `sceneDidBecomeActive:` to reconfigure |
+| `resizeSurface(width, height, pixel_ratio)` | Updates surface dimensions from `layoutSubviews`. No-op if unchanged |
+| `detachSurface()` | Releases the surface so the host can destroy it; the app draws offscreen until another surface is attached |
+| `frame(time)` | Advances one animation frame at each `CADisplayLink` vsync (`link.timestamp` in seconds). Drops frames if a previous frame is still running |
+
+Pause the `CADisplayLink` in `sceneWillResignActive:` so the app does not submit GPU work in the background, and resume it in `sceneDidBecomeActive:`.
+
+## Input and System State
+
+| Method | Behavior |
+| --- | --- |
+| `dispatchTouches(phase, time, touches, count)` | Forwards touch batches (`UNO_TOUCH_START`, `UNO_TOUCH_MOVE`, `UNO_TOUCH_END`, `UNO_TOUCH_CANCEL`). Positions are in points; `time` is `UITouch.timestamp` in seconds |
+| `dispatchMouse(const uno_mouse_event&)` | Forwards pointer/mouse events (`UNO_MOUSE_DOWN`, `UNO_MOUSE_UP`, `UNO_MOUSE_MOVE`, `UNO_MOUSE_WHEEL`) with DOM button masks and wheel deltas |
+| `dispatchKey(void* event)` | Forwards hardware keyboard events (currently a no-op on iOS) |
+| `setVisible(visible)` | Updates `document.visibilityState` (`false` in `sceneDidEnterBackground:`, `true` in `sceneWillEnterForeground:`) |
+| `setFocused(focused)` | Fires `window` `focus`/`blur` (`true` in `sceneDidBecomeActive:`, `false` in `sceneWillResignActive:`) |
+| `setOrientation(orientation)` | Reports the current screen orientation (`UNO_ORIENTATION_PORTRAIT_PRIMARY`, `PORTRAIT_SECONDARY`, `LANDSCAPE_PRIMARY`, `LANDSCAPE_SECONDARY`) |
+
+## Virtual Keyboard
+
+When `onKeyboard` receives a non-null `uno_keyboard_session*`, present your native text input and report changes back using the session's `id`. The runtime ignores updates for ended sessions.
+
+| Method | Behavior |
+| --- | --- |
+| `setKeyboardValue(session, value)` | Updates the current UTF-8 text value |
+| `setKeyboardSelection(session, start, end)` | Updates cursor or selection range in UTF-16 code units |
+| `setKeyboardFrames(session, keyboard, input)` | Reports keyboard and input bar `uno_rect` bounds in points, or `nullptr` when hidden |
+| `endKeyboardSession(session, value, submitted)` | Ends the session when the user submits (`submitted = true`) or dismisses focus (`submitted = false`) |
+
+## C API and Swift
+
+Every `UnoRuntime` method maps directly to a `uno_runtime_*` C function declared in `<uno/runtime.h>` (`uno_runtime_create`, `uno_runtime_start`, `uno_runtime_set_surface`, `uno_runtime_frame`, `uno_runtime_destroy`, etc.). From Swift, `import uno` exposes these C functions and structs directly.

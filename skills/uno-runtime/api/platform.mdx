@@ -1,0 +1,17 @@
+---
+title: Platform
+---
+
+Use `Platform.OS` for behavior tied to the host operating system.
+
+```ts
+import { Platform, Screen } from 'uno'
+
+if (Platform.OS === 'ios') {
+  Screen.setOrientation('landscape')
+}
+```
+
+Native values are `'ios'`, `'macos'` and `'android'`. A browser always reports `'web'`, including Safari on iPhone.
+
+For an optional host feature, check `NativeModules.get()` in [Custom Modules](../custom-modules/ios.mdx).

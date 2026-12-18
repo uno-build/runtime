@@ -1,0 +1,17 @@
+{
+  "title": "runtime",
+  "root": true,
+  "icon": "Building",
+  "pages": [
+    "index",
+    "architecture",
+    "---Host API---",
+    "...host-api",
+    "---JavaScript API---",
+    "...api",
+    "---Browser APIs---",
+    "...web-apis",
+    "---Custom Modules---",
+    "...custom-modules"
+  ]
+}

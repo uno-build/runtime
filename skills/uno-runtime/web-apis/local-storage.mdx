@@ -1,0 +1,25 @@
+---
+title: Local Storage
+---
+
+Store small preferences and saved progress across app launches. Keys and values are strings.
+
+```js
+localStorage.setItem('progress', JSON.stringify({ level: 3 }))
+const saved = localStorage.getItem('progress')
+const progress = saved === null ? { level: 1 } : JSON.parse(saved)
+```
+
+| Member | Behavior |
+| --- | --- |
+| `getItem(key)` | Returns the value or `null` |
+| `setItem(key, value)` | Creates or replaces an entry |
+| `removeItem(key)` | Deletes one entry |
+| `length`, `key(index)` | Enumerate entries |
+| `clear()` | Removes every entry |
+
+## Limitations
+
+Native storage allows 5 MiB across keys and values measured in UTF-16. A failed write throws `QuotaExceededError` and preserves the previous value.
+
+There is one window, so `sessionStorage` and the `storage` event are unavailable.

@@ -1,0 +1,52 @@
+---
+title: Events
+---
+
+Use `addEventListener()` on the canvas, `document` or `window`. A bubbling canvas event travels from the canvas to `document` and then to `window`.
+
+```js
+function onFocus() {
+  console.log('Input resumed')
+}
+
+window.addEventListener('focus', onFocus)
+```
+
+Listeners support `capture` and `once`. Remove a listener with the same function and capture flag.
+
+```js
+window.removeEventListener('focus', onFocus)
+```
+
+Use `target.dispatchEvent(new Event('ready'))` to notify listeners synchronously.
+
+## Visibility and focus
+
+- Listen for `visibilitychange` on `document`. Read `document.hidden` or `document.visibilityState` to pause and resume the game.
+- The window receives a `FocusEvent` on `focus` and `blur`. A system panel can take focus while the game stays visible.
+
+## Input
+
+| Event | Useful fields |
+| --- | --- |
+| `pointerdown`, `pointermove`, `pointerup`, `pointercancel` | `pointerId`, `pointerType`, `clientX`, `clientY`, `pressure` |
+| `touchstart`, `touchmove`, `touchend`, `touchcancel` | `touches`, `changedTouches` |
+| `wheel` (WheelEvent) | `deltaX`, `deltaY`, `deltaMode` |
+| `keydown`, `keyup` where the host forwards keys | `key`, `code`, `repeat` |
+
+A touch can fire both pointer and touch events. Use one family per gesture to avoid handling it twice. For text entry, use [VirtualKeyboard](../api/virtual-keyboard.mdx).
+
+### Pointer Events
+
+Before each frame’s `requestAnimationFrame` callbacks, uno dispatches one `pointermove` per moving pointer at its latest position. Use `event.getCoalescedEvents()` to read all samples. A single `touchmove` includes all fingers that moved.
+
+`pointerdown`, `pointerup` and `pointercancel` don’t wait for the next frame. Any pending moves are dispatched first to preserve event order.
+
+For multi-touch, track each finger by `pointerId` and remove it on `pointerup` or `pointercancel`. Clear active pointers on `blur`.
+
+## Limitations
+
+- `EventTarget` has no passive listeners. `Event` has no `composedPath()`.
+- Pointer capture methods have no effect. Touches omit stylus angles and `touchType`.
+- Mouse page and offset coordinates match client coordinates because the canvas fills the window.
+- Keyboard events depend on the keys the native host forwards.

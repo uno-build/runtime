@@ -1,0 +1,201 @@
+---
+title: Android
+---
+
+On Android, the runtime ships as the [`build.uno:runtime` AAR ↗](https://github.com/uno-build/runtime/releases) (Android 9 / API 28+, `arm64-v8a`, `armeabi-v7a`, and `x86_64`). Apps in Java or Kotlin drive the runtime through `build.uno.runtime.UnoRuntime` without needing the NDK.
+
+## Setup
+
+Add the `build.uno:runtime` AAR dependency to your Android app module. `UnoRuntime` loads `libuno.so` automatically and mirrors the C API in `<uno/runtime.h>`.
+
+For release builds, enable `minifyEnabled true` and `shrinkResources true` with `proguard-android-optimize.txt` — the AAR bundles the required JNI keep rules.
+
+> Android devices must support Vulkan 1.1 for WebGPU.
+
+## Basic Usage
+
+```java
+import android.app.Activity;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.Choreographer;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import build.uno.runtime.UnoRuntime;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+public final class MainActivity extends Activity
+    implements SurfaceHolder.Callback, Choreographer.FrameCallback {
+
+  private UnoRuntime runtime;
+  private boolean surfaceAttached;
+
+  @Override
+  protected void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+
+    SurfaceView view = new SurfaceView(this);
+    view.getHolder().addCallback(this);
+    setContentView(view);
+
+    // "" reads app files from the root of APK assets; getFilesDir() stores persistent data.
+    runtime = new UnoRuntime(this, "", getFilesDir().getAbsolutePath());
+
+    // Register callbacks before start(). All callbacks run on the JS thread.
+    runtime.onConsole(message -> Log.i("uno", message));
+    runtime.onError(message -> Log.e("uno", message));
+    runtime.onReady(() -> {
+      try {
+        byte[] bundle = readAsset("dist/bundle/native.hbc");
+        runtime.evaluate(bundle, "dist/bundle/native.hbc");
+      } catch (IOException e) {
+        Log.e("uno", "Failed to load bundle", e);
+      }
+    });
+    runtime.onFirstFrame(() -> Log.i("uno", "First frame presented"));
+
+    // Optional: install custom modules before start().
+    // runtime.installModule("mymodule", new MyModule());
+
+    runtime.start();
+    runtime.setOrientation(UnoRuntime.ORIENTATION_PORTRAIT_PRIMARY);
+  }
+
+  private byte[] readAsset(String path) throws IOException {
+    try (InputStream in = getAssets().open(path);
+         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+      byte[] buffer = new byte[8192];
+      int n;
+      while ((n = in.read(buffer)) != -1) {
+        out.write(buffer, 0, n);
+      }
+      return out.toByteArray();
+    }
+  }
+
+  @Override
+  protected void onStart() {
+    super.onStart();
+    runtime.setVisible(true);
+  }
+
+  @Override
+  protected void onStop() {
+    runtime.setVisible(false);
+    super.onStop();
+  }
+
+  @Override
+  public void onWindowFocusChanged(boolean hasFocus) {
+    super.onWindowFocusChanged(hasFocus);
+    runtime.setFocused(hasFocus);
+  }
+
+  @Override
+  protected void onResume() {
+    super.onResume();
+    Choreographer.getInstance().postFrameCallback(this);
+  }
+
+  @Override
+  protected void onPause() {
+    Choreographer.getInstance().removeFrameCallback(this);
+    super.onPause();
+  }
+
+  @Override
+  public void doFrame(long frameTimeNanos) {
+    runtime.frame(frameTimeNanos / 1e9);
+    Choreographer.getInstance().postFrameCallback(this);
+  }
+
+  @Override
+  public void surfaceCreated(SurfaceHolder holder) {
+    surfaceAttached = false;
+  }
+
+  @Override
+  public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+    float density = getResources().getDisplayMetrics().density;
+    if (surfaceAttached) {
+      runtime.resizeSurface(width / density, height / density, density);
+    } else {
+      runtime.setSurface(holder.getSurface(), width / density, height / density, density);
+      surfaceAttached = true;
+    }
+  }
+
+  @Override
+  public void surfaceDestroyed(SurfaceHolder holder) {
+    runtime.detachSurface();
+  }
+
+  @Override
+  protected void onDestroy() {
+    runtime.destroy();
+    super.onDestroy();
+  }
+}
+```
+
+## Lifecycle and Evaluation
+
+| Method | Behavior |
+| --- | --- |
+| `new UnoRuntime(context, resources, data)` | Creates a runtime. `resources` is a folder inside APK assets (`""` for root); `data` is the app's private data directory. Throws `IllegalStateException` if the JS engine cannot start |
+| `start()` | Initializes built-in and installed custom modules. Returns `false` on failure |
+| `evaluate(byte[] bytes, String name)` | Evaluates Hermes bytecode or JS source. `name` is used in stack traces. Returns `false` if evaluation throws |
+| `destroy()` | Destroys the runtime and blocks until teardown completes. Subsequent calls on the instance are ignored |
+| `UnoRuntime.version()` | Returns the runtime release version string (or `"dev"`) |
+
+## Callbacks
+
+Register all callbacks before calling `start()`. Callbacks run on the runtime's JavaScript thread — use `runOnUiThread(...)` before modifying Android views.
+
+| Method | Parameter | Description |
+| --- | --- | --- |
+| `onConsole(Consumer<String>)` | `String` | Receives `console.*` output |
+| `onError(Consumer<String>)` | `String` | Receives uncaught JS exceptions, unhandled promise rejections, and runtime errors |
+| `onReady(Runnable)` | — | Fires once all modules are ready; evaluate the app bundle here |
+| `onFirstFrame(Runnable)` | — | Fires once after the first frame is presented on the surface |
+| `onOrientation(Consumer<String>)` | `String` | Fires when JS calls `Screen.setOrientation()` |
+| `onKeyboard(Consumer<KeyboardSession>)` | `KeyboardSession` or `null` | Fires when JS calls `VirtualKeyboard.open()`, or with `null` on `VirtualKeyboard.close()` |
+
+## Surface and Frames
+
+Sizes are in density-independent pixels (`width / density`, `height / density`) and timestamps are in seconds.
+
+| Method | Behavior |
+| --- | --- |
+| `setSurface(Surface, width, height, pixelRatio)` | Attaches or reconfigures an Android `Surface` |
+| `resizeSurface(width, height, pixelRatio)` | Updates surface dimensions. No-op if unchanged |
+| `detachSurface()` | Releases the surface synchronously in `surfaceDestroyed()` before Android destroys it |
+| `frame(double time)` | Advances one animation frame at each `Choreographer` vsync (`frameTimeNanos / 1e9`) |
+
+## Input and System State
+
+| Method | Behavior |
+| --- | --- |
+| `dispatchTouches(phase, time, ids, positions, count)` | Forwards touch batches (`TOUCH_START`, `TOUCH_MOVE`, `TOUCH_END`, `TOUCH_CANCEL`). `positions` holds `x, y` pairs in dp; `time` is in seconds (`eventTime / 1e3`) |
+| `dispatchKey(KeyEvent)` | Forwards hardware keyboard `ACTION_DOWN` and `ACTION_UP` events |
+| `setVisible(boolean)` | Updates `document.visibilityState` (`true` in `onStart()`, `false` in `onStop()`) |
+| `setFocused(boolean)` | Fires `window` `focus`/`blur` from `onWindowFocusChanged(hasFocus)` |
+| `setOrientation(int)` | Reports screen orientation using `ORIENTATION_PORTRAIT_PRIMARY`, `ORIENTATION_PORTRAIT_SECONDARY`, `ORIENTATION_LANDSCAPE_PRIMARY`, or `ORIENTATION_LANDSCAPE_SECONDARY` |
+
+## Virtual Keyboard
+
+When `onKeyboard` receives a `UnoRuntime.KeyboardSession`, show your text input UI and report updates back with `session.id`.
+
+| Method | Behavior |
+| --- | --- |
+| `setKeyboardValue(long session, String value)` | Updates the current text value |
+| `setKeyboardSelection(long session, int start, int end)` | Updates cursor or selection range in UTF-16 code units |
+| `setKeyboardFrames(long session, RectF keyboard, RectF input)` | Reports keyboard and input bounds in dp, or `null` when hidden |
+| `endKeyboardSession(long session, String value, boolean submitted)` | Ends the session on submit (`submitted = true`) or blur (`submitted = false`) |
+
+## Custom Modules and C++
+
+- **Java / Kotlin**: extend `build.uno.runtime.UnoModule` and register it before `start()` with `runtime.installModule(name, module)`.
+- **C++ (JSI)**: the AAR includes a Prefab package (`find_package(uno CONFIG)`) with `<uno/runtime.h>`, `<uno/module.h>`, and JSI headers. Pass `runtime.nativeHandle()` (the `uno_runtime*` pointer) to your C++ code and install modules with `uno_runtime_install_module()` before `start()`. Build your native library with `-DANDROID_STL=c++_shared`.

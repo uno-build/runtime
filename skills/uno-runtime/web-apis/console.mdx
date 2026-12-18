@@ -1,0 +1,20 @@
+---
+title: Console
+---
+
+Console output goes to the native host. When running with `uno run`, read it in the terminal.
+
+```js
+console.log('Canvas size', innerWidth, innerHeight)
+console.trace('Scene loaded')
+```
+
+| Method | Output |
+| --- | --- |
+| `log`, `debug`, `info` | Values at the selected log level |
+| `warn`, `error` | Warning or error messages |
+| `trace` | Message with the current stack |
+
+## Limitations
+
+Native text output keeps format tokens such as `%s` literal. Pass values as separate arguments.

@@ -1,0 +1,34 @@
+---
+title: Screen
+---
+
+Read the actual orientation with `getOrientation()`. To request a rotation policy on iOS and Android, call `setOrientation()`.
+
+```ts
+import { Screen } from 'uno'
+
+function onOrientation(orientation: string) {
+  console.log(orientation)
+}
+
+console.log(Screen.getOrientation())
+Screen.addEventListener('orientation', onOrientation)
+Screen.setOrientation('landscape')
+```
+
+## Methods
+
+| Method | Behavior |
+| --- | --- |
+| `getOrientation()` | Returns the current orientation, or `undefined` on unsupported browsers |
+| `setOrientation(value)` | Requests a policy and returns immediately |
+| `addEventListener('orientation', callback)` | Receives changes as orientation strings |
+| `removeEventListener('orientation', callback)` | Removes the same callback |
+
+## Values
+
+`ScreenEffectiveOrientation` is `portrait-primary`, `portrait-secondary`, `landscape-primary` or `landscape-secondary`.
+
+`ScreenOrientation` also accepts `any`, `portrait` and `landscape`. Use these values for the initial `orientation` in `uno.config.json` or for `setOrientation()`.
+
+Web and macOS ignore orientation requests. Use the window's `resize` event to [resize the canvas](../web-apis/canvas.mdx#resizing).

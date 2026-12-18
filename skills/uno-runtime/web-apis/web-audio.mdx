@@ -1,0 +1,42 @@
+---
+title: Web Audio
+---
+
+Use `AudioContext` for playback and `OfflineAudioContext` to render into a buffer.
+
+Decode a sound once and create a new source for each playback.
+
+```js
+const audio = new AudioContext()
+const response = await fetch('assets/tap.wav')
+const sound = await audio.decodeAudioData(await response.arrayBuffer())
+
+async function playTap() {
+  await audio.resume()
+  const source = audio.createBufferSource()
+  source.buffer = sound
+  source.connect(audio.destination)
+  source.start()
+}
+```
+
+## Common nodes
+
+| Task | Factory |
+| --- | --- |
+| Play a decoded buffer | `createBufferSource()` |
+| Generate a tone | `createOscillator()` |
+| Set volume | `createGain()` |
+| Position sound | `createPanner()`, `createStereoPanner()` |
+| Filter or add effects | `createBiquadFilter()`, `createDelay()`, `createConvolver()` |
+| Measure a signal | `createAnalyser()` |
+
+## iOS behavior
+
+- Playback mixes with other apps and respects the silent switch.
+- Decode WAV, MP3, AAC, M4A, FLAC or CAF with `decodeAudioData(array_buffer)`.
+- If a complex graph crackles, try `new AudioContext({ latencyHint: 'balanced' })`.
+
+## Limitations
+
+Native panning uses equal power even when `panningModel` is `'HRTF'`. Audio worklets and media element sources are unavailable.

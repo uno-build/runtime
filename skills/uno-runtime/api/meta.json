@@ -1,0 +1,4 @@
+{
+  "title": "JavaScript API",
+  "pages": ["app", "platform", "canvas", "screen", "virtual-keyboard", "memory"]
+}

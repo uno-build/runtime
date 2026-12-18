@@ -1,0 +1,39 @@
+---
+title: Memory
+---
+
+Read a snapshot of process memory and the JavaScript heap.
+
+```ts
+import { Memory } from 'uno'
+
+const { footprint, js } = Memory.usage()
+console.log(footprint, js?.allocatedBytes)
+```
+
+## Memory.usage()
+
+Sizes are in bytes. Unavailable fields are `null`.
+
+| Field | Meaning |
+| --- | --- |
+| `footprint` | Memory charged to the process |
+| `rss` | Resident memory |
+| `virtual` | Virtual address space in use |
+| `js.heapSize` | JavaScript heap size |
+| `js.allocatedBytes` | Allocated JavaScript bytes |
+| `js.externalBytes` | External memory reported to the JS engine |
+| `js.peakLiveAfterGC` | Peak live JavaScript bytes after garbage collection |
+| `js.totalAllocatedBytes` | Cumulative JavaScript bytes allocated |
+| `js.collections` | Total garbage collection count |
+| `js.youngCollections` | Young-generation garbage collection count |
+| `js.fullCollections` | Full garbage collection count |
+| `js.youngGCTimeMs` | Time spent in young-generation collections, in milliseconds |
+| `js.fullGCTimeMs` | Time spent in full collections, in milliseconds |
+| `js.hasGenerationalGCStats` | `boolean` indicating whether generational GC metrics are available |
+
+## Memory.gc(reason?)
+
+Request a garbage collection, optionally passing a reason string.
+
+On the web, `usage()` returns `null` for all four top-level fields and `gc()` has no effect.

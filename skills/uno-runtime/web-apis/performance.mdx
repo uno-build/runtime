@@ -1,0 +1,23 @@
+---
+title: Performance
+---
+
+Measure elapsed time with the monotonic clock.
+
+```js
+const start = performance.now()
+await fetch('assets/level.json').then(response => response.json())
+console.log('Load time in ms', performance.now() - start)
+```
+
+| Member | Returns |
+| --- | --- |
+| `now()` | Milliseconds since runtime creation |
+| `timeOrigin` | Start time in milliseconds since the Unix epoch |
+| `toJSON()` | An object containing `timeOrigin` |
+
+`Event.timeStamp` and [frame timestamps](./animation-frame.mdx) share this clock.
+
+## Limitations
+
+Native builds omit `mark()`, `measure()` and `performance.memory`. Use [Memory](../api/memory.mdx) for heap statistics.

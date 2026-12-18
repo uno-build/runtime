@@ -1,0 +1,32 @@
+{
+    "name": "@uno.build/runtime",
+    "version": "0.7.0",
+    "type": "module",
+    "license": "Apache-2.0",
+    "description": "JavaScript APIs of the uno runtime",
+    "homepage": "https://uno.build",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/uno-build/runtime"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "main": "./index.ts",
+    "exports": {
+        ".": "./index.ts",
+        "./ui": "./ui/index.ts"
+    },
+    "dependencies": {
+        "hermes-compiler": "260318099.0.4",
+        "yoga-layout": "^3.2.1"
+    },
+    "peerDependencies": {
+        "@uno.build/ui": ">=0.7.0"
+    },
+    "peerDependenciesMeta": {
+        "@uno.build/ui": {
+            "optional": true
+        }
+    }
+}

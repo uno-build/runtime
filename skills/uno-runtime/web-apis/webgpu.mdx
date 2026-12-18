@@ -1,0 +1,30 @@
+---
+title: WebGPU
+---
+
+Request a device through `navigator.gpu`. The native runtime exposes WebGPU constructors and constants globally.
+
+```js
+import { Canvas } from 'uno'
+
+const adapter = await navigator.gpu.requestAdapter()
+if (!adapter) throw new Error('WebGPU adapter unavailable')
+
+const device = await adapter.requestDevice()
+const context = Canvas.init().getContext('webgpu')
+const format = navigator.gpu.getPreferredCanvasFormat()
+context.configure({ device, format })
+```
+
+## Presentation
+
+- `getCurrentTexture()` returns the same texture throughout a frame. Multiple passes can draw into it.
+- Submit commands with `device.queue.submit()`. Presentation happens automatically at the end of the animation frame.
+- Changes to `canvas.width` or `canvas.height` apply on the next `getCurrentTexture()`.
+
+## Limitations
+
+- The native runtime exposes only `gpu` on `navigator`.
+- Use [ImageBitmap or image elements](./images.mdx) with `copyExternalImageToTexture()`. HTML video elements are unavailable.
+
+[Animation Frame](./animation-frame.mdx) · [WebGPU on MDN](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API)

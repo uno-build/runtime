@@ -1,0 +1,26 @@
+---
+title: Animation Frame
+---
+
+`requestAnimationFrame(callback)` schedules one callback before presentation. Request another frame inside the callback to keep drawing.
+
+```js
+function frame(time) {
+  console.log(time)
+  request_id = requestAnimationFrame(frame)
+}
+
+let request_id = requestAnimationFrame(frame)
+```
+
+Call `cancelAnimationFrame(request_id)` to cancel the pending callback.
+
+## Timing
+
+The timestamp is in milliseconds from the same origin as [performance.now()](./performance.mdx). It marks the display tick, which can occur before the callback runs.
+
+The runtime presents the canvas after all callbacks and their microtasks finish.
+
+## Limitations
+
+Slow frames skip display ticks. While iOS pauses the app, callbacks stay pending and time keeps advancing.

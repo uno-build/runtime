@@ -1,0 +1,163 @@
+---
+title: Android
+---
+
+On Android, you can write custom modules in **Java** without the NDK, or in **C++ (JSI)** using the Prefab package bundled in `build.uno:runtime`. Both expose the exact same JavaScript API as iOS.
+
+## Java
+
+Extend `build.uno.runtime.UnoModule` and register functions inside `install()`. This example defines a module (`mymodule`) that replies to messages from JavaScript and emits a tick every second:
+
+```java
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import build.uno.runtime.UnoFunction;
+import build.uno.runtime.UnoModule;
+import java.util.ArrayList;
+import java.util.List;
+
+final class MyModule extends UnoModule {
+  private final List<UnoFunction> listeners = new ArrayList<>();
+  private final Handler main = new Handler(Looper.getMainLooper());
+  private int tick;
+
+  @Override
+  protected void install() {
+    function("on", args -> {
+      synchronized (listeners) {
+        listeners.add((UnoFunction) args[0]);
+      }
+      return null;
+    });
+    function("send", args -> {
+      String text = (String) args[0];
+      main.post(() -> {
+        Log.d("uno", "mymodule got '" + text + "' from the app");
+        emit("echo " + text);
+      });
+      return null;
+    });
+    main.postDelayed(new Runnable() {
+      @Override
+      public void run() {
+        emit("tick " + ++tick);
+        main.postDelayed(this, 1000);
+      }
+    }, 1000);
+  }
+
+  // From any thread: each call reaches its listener on the JS thread.
+  private void emit(String text) {
+    synchronized (listeners) {
+      for (UnoFunction listener : listeners) {
+        listener.call(text);
+      }
+    }
+  }
+}
+```
+
+Register the module on your `UnoRuntime` instance after adding callbacks and before calling `start()`:
+
+```java
+runtime.installModule("mymodule", new MyModule());
+runtime.start();
+```
+
+### Synchronous vs. Asynchronous
+
+Module functions run on the JavaScript thread. Never block it with I/O or slow work — doing so stalls input and rendering.
+
+**Synchronous** — return a value directly for fast, in-memory work. Any thrown exception reaches JavaScript as a catchable `Error`:
+
+```java
+function("add", args -> ((Number) args[0]).doubleValue() + ((Number) args[1]).doubleValue());
+```
+
+**Asynchronous** — accept an `UnoFunction` callback, offload work to a background `Executor` (or `Handler(Looper.getMainLooper())` for Android views), and invoke `callback.call(...)` from any thread. The runtime runs it on the JS thread and drops calls once the runtime is destroyed:
+
+```java
+function("load", args -> {
+  UnoFunction callback = (UnoFunction) args[0];
+  executor.execute(() -> {
+    String text = loadFromDisk();
+    callback.call(text);
+  });
+  return null;
+});
+```
+
+### Type Conversions
+
+Call `context()` inside `UnoModule` to access the Android `Context`.
+
+| JavaScript | Java |
+| --- | --- |
+| `undefined`, `null` | `null` |
+| `boolean` | `Boolean` |
+| `number` | `Double` (any `Number` when returning from Java) |
+| `string` | `String` |
+| `ArrayBuffer` and views | `byte[]` (copied) |
+| `Array` | `List<Object>` |
+| `function` | `UnoFunction` |
+| Other objects | `Map<String, Object>` (enumerable properties) |
+
+## C++ (JSI)
+
+Use C++ when you need `Promise` returns, zero-copy `ArrayBuffer` (`jsi::MutableBuffer`), `jsi::HostObject`, or shared native code with iOS.
+
+Enable Prefab in your app's `build.gradle` (`buildFeatures { prefab true }`), pass `-DANDROID_STL=c++_shared`, and link `uno::uno` in `CMakeLists.txt`:
+
+```cmake
+cmake_minimum_required(VERSION 3.22)
+project(app LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(uno REQUIRED CONFIG)
+add_library(app SHARED main.cpp)
+target_link_libraries(app uno::uno android log)
+```
+
+Implement `UnoModule` using `<uno/module.h>` (the same JSI sync, `Promise`, `HostObject`, and `MutableBuffer` patterns as [iOS](./ios.mdx)) and install it via JNI using `runtime.nativeHandle()` before `runtime.start()`:
+
+```cpp
+#include <uno/runtime.h>
+#include <uno/module.h>
+#include <jni.h>
+
+// Implement AppMyModule : public UnoModule (same JSI API as iOS)...
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_example_app_MainActivity_installModules(JNIEnv*, jclass, jlong runtime) {
+  uno_runtime_install_module(reinterpret_cast<uno_runtime*>(runtime), "mymodule", new AppMyModule());
+}
+```
+
+Call it from Java before `runtime.start()`:
+
+```java
+installModules(runtime.nativeHandle());
+runtime.start();
+```
+
+## Using from JavaScript
+
+The JavaScript side is identical to iOS:
+
+```ts
+import { NativeModules } from 'uno'
+
+type MyModule = {
+  on(listener: (text: string) => void): void
+  send(text: string): void
+}
+
+const my_module = NativeModules.get<MyModule>('mymodule')
+if (my_module) {
+  my_module.on(text => console.log(text))
+  my_module.send('hello')
+}
+```

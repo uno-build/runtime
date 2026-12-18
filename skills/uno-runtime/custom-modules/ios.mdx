@@ -1,0 +1,147 @@
+---
+title: iOS
+---
+
+On iOS, custom modules subclass `UnoModule` from `<uno/module.h>` in Objective-C++ using JSI (`facebook::jsi`). Register each module with `runtime.installModule()` after adding callbacks and before `runtime.start()`.
+
+## Defining a Module
+
+Implement `UnoModule::install()` to attach functions or properties to the `module` object exposed to JavaScript. This example defines a module (`mymodule`) that replies to messages from JavaScript and emits a tick every second:
+
+```objective-cpp
+#include <memory>
+#include <uno/module.h>
+
+namespace jsi = facebook::jsi;
+
+class AppMyModule final : public UnoModule {
+public:
+  bool install(jsi::Runtime& runtime, jsi::Object& module, UnoPost post) override {
+    // From any thread: invoke listeners on the JS thread, which alone touches them.
+    auto emit = [this, post](std::string text) {
+      post([this, text = std::move(text)](jsi::Runtime& runtime) {
+        for (size_t i = 0; i < listeners_.size(); ++i) {
+          listeners_[i].call(runtime, text);
+        }
+      });
+    };
+
+    module.setProperty(runtime, "on", jsi::Function::createFromHostFunction(
+      runtime, jsi::PropNameID::forAscii(runtime, "on"), 1,
+      [this](jsi::Runtime& runtime, const jsi::Value&, const jsi::Value* args, size_t count) {
+        if (count < 1) {
+          throw jsi::JSError(runtime, "mymodule.on(listener) expects a function");
+        }
+        listeners_.push_back(args[0].asObject(runtime).asFunction(runtime));
+        return jsi::Value::undefined();
+      }));
+
+    module.setProperty(runtime, "send", jsi::Function::createFromHostFunction(
+      runtime, jsi::PropNameID::forAscii(runtime, "send"), 1,
+      [emit](jsi::Runtime& runtime, const jsi::Value&, const jsi::Value* args, size_t count) {
+        if (count < 1) {
+          throw jsi::JSError(runtime, "mymodule.send(text) expects a string");
+        }
+        const std::string text = args[0].asString(runtime).utf8(runtime);
+        // Use the main queue for UIKit, or a background queue for heavy work.
+        dispatch_async(dispatch_get_main_queue(), ^{
+          emit("echo " + text);
+        });
+        return jsi::Value::undefined();
+      }));
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+      __block int tick = 0;
+      [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer*) {
+        emit("tick " + std::to_string(++tick));
+      }];
+    });
+    return true;
+  }
+
+private:
+  std::vector<jsi::Function> listeners_;
+};
+```
+
+Register it on your `UnoRuntime` instance before `start()`:
+
+```objective-cpp
+runtime.installModule("mymodule", std::make_unique<AppMyModule>());
+runtime.start();
+```
+
+## Using from JavaScript
+
+Look up the module with `NativeModules.get<T>(name)` from `'uno'`. Always check for `undefined` — it returns `undefined` on the web or when the host did not register that name.
+
+```ts
+import { NativeModules } from 'uno'
+
+type MyModule = {
+  on(listener: (text: string) => void): void
+  send(text: string): void
+}
+
+const my_module = NativeModules.get<MyModule>('mymodule')
+if (my_module) {
+  my_module.on(text => console.log(text))
+  my_module.send('hello')
+}
+```
+
+## Synchronous vs. Asynchronous
+
+All host functions run on the JavaScript thread. Never block the JS thread waiting on I/O, network requests, or another queue — doing so stalls input and frame rendering. Never touch `jsi::Value` or `jsi::Runtime` from another thread.
+
+### Synchronous
+
+Use synchronous methods only for fast, in-memory work. Return a `jsi::Value` directly, or throw `jsi::JSError` to raise a catchable JavaScript `Error`:
+
+```objective-cpp
+module.setProperty(runtime, "add", jsi::Function::createFromHostFunction(
+  runtime, jsi::PropNameID::forAscii(runtime, "add"), 2,
+  [](jsi::Runtime& runtime, const jsi::Value&, const jsi::Value* args, size_t count) {
+    if (count < 2) {
+      throw jsi::JSError(runtime, "add(a, b) expects two numbers");
+    }
+    return jsi::Value(args[0].asNumber() + args[1].asNumber());
+  }));
+```
+
+### Asynchronous (`Promise`)
+
+For blocking or UIKit work, copy arguments into plain C++/Objective-C values, dispatch to a background queue (`dispatch_get_global_queue`) or `dispatch_get_main_queue()`, and settle the `Promise` back on the JS thread through `post`:
+
+```objective-cpp
+module.setProperty(runtime, "load", jsi::Function::createFromHostFunction(
+  runtime, jsi::PropNameID::forAscii(runtime, "load"), 0,
+  [post](jsi::Runtime& runtime, const jsi::Value&, const jsi::Value*, size_t) {
+    jsi::Function promise = runtime.global().getPropertyAsFunction(runtime, "Promise");
+    jsi::Function executor = jsi::Function::createFromHostFunction(
+      runtime, jsi::PropNameID::forAscii(runtime, "executor"), 2,
+      [post](jsi::Runtime& runtime, const jsi::Value&, const jsi::Value* args, size_t) {
+        auto resolve = std::make_shared<jsi::Function>(args[0].asObject(runtime).asFunction(runtime));
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+          std::string text = loadFromDisk();
+          post([resolve, text = std::move(text)](jsi::Runtime& runtime) {
+            resolve->call(runtime, jsi::String::createFromUtf8(runtime, text));
+          });
+        });
+        return jsi::Value::undefined();
+      });
+    return promise.callAsConstructor(runtime, executor);
+  }));
+```
+
+## Advanced JSI
+
+- **`jsi::HostObject`**: expose dynamic properties or native handles via `jsi::Object::createFromHostObject(runtime, std::make_shared<MyObject>())`.
+- **`jsi::MutableBuffer`**: expose native bytes to JavaScript as a zero-copy `ArrayBuffer` via `jsi::ArrayBuffer(runtime, std::make_shared<MyBuffer>())`.
+
+## Lifecycle and Headers
+
+- `uno.xcframework` bundles `<uno/module.h>` and `<jsi/jsi.h>` inside `uno.framework/Headers` and exports the JSI symbols. Add `Headers` to your target's header search paths.
+- The runtime owns the module, calls `install()` on the JS thread before built-in modules install, and destroys it on the JS thread before shutting down Hermes.
+- Module names must be unique per runtime. Returning `false` or throwing from `install()` fails `runtime.start()` and reports to `onError()`.
+- Stop native timers and subscriptions when destroyed. If a background block may outlive the runtime, share state via `std::shared_ptr` instead of capturing `this`; once the runtime is gone, `post` drops pending tasks.

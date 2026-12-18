@@ -1,0 +1,35 @@
+---
+title: Canvas
+---
+
+The native `HTMLCanvasElement` returned by [Canvas.init()](../api/canvas.mdx) fills the window.
+
+| Member | Native behavior |
+| --- | --- |
+| `clientWidth`, `clientHeight` | Window size in logical points |
+| `width`, `height` | Drawing buffer in pixels, initially 300 × 150 |
+| `getBoundingClientRect()` | Logical bounds starting at (0, 0) |
+| `getContext('webgpu')` | The canvas's [GPUCanvasContext](./webgpu.mdx) |
+| `addEventListener()` | [Pointer, touch and mouse input](./events.mdx) |
+
+## Resizing
+
+Size the drawing buffer on startup and when the window resizes.
+
+```js
+function resize() {
+  canvas.width = Math.round(canvas.clientWidth * devicePixelRatio)
+  canvas.height = Math.round(canvas.clientHeight * devicePixelRatio)
+}
+
+resize()
+window.addEventListener('resize', resize)
+```
+
+A change to `devicePixelRatio` alone does not fire `resize`.
+
+## Limitations
+
+- Other context IDs return `null`. Use [OffscreenCanvas](./images.mdx) for 2D pixel operations.
+- Assigning `style` properties has no visual effect.
+- Pointer capture methods have no effect. The view already receives the input.

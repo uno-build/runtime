@@ -1,0 +1,4 @@
+{
+  "title": "Browser APIs",
+  "pages": ["globals", "events", "canvas", "webgpu", "animation-frame", "timers", "performance", "console", "images", "fetch", "websocket", "web-audio", "local-storage", "linking"]
+}

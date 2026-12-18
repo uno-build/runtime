@@ -1,0 +1,28 @@
+---
+title: Timers
+---
+
+| Function | Behavior |
+| --- | --- |
+| `setTimeout(callback, ms, ...args)` | Run once after a delay |
+| `setInterval(callback, ms, ...args)` | Repeat until cleared |
+| `clearTimeout(id)`, `clearInterval(id)` | Cancel a timer |
+| `await scheduler.yield()` | Continue in a later JavaScript task |
+
+## Split long tasks
+
+```js
+async function loadChunks(chunks, loadChunk) {
+  for (const chunk of chunks) {
+    loadChunk(chunk)
+    await scheduler.yield()
+  }
+}
+```
+
+For display updates use [requestAnimationFrame](./animation-frame.mdx).
+
+## Limitations
+
+- Timers accept functions only. If the JavaScript thread misses several intervals, the callback runs once.
+- `scheduler` supports only `yield()`. Its continuation runs like a zero-delay timer, without task priorities.

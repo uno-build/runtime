@@ -1,0 +1,349 @@
+.lifecycle,
+.diagram {
+  container-type: inline-size;
+  display: grid;
+  max-width: 570px;
+  margin: 24px auto;
+  color: var(--text-primary);
+}
+
+.lifecycle {
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+  counter-reset: phase;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.lifecycle li {
+  counter-increment: phase;
+  display: grid;
+  grid-template-columns: 2ch 8rem 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-2xl);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.lifecycle li::before {
+  content: counter(phase, decimal-leading-zero);
+  font: 12px var(--font-mono);
+}
+
+.lifecycle strong {
+  color: var(--text-primary);
+}
+
+.lifecycle .loop {
+  border-color: var(--info-border);
+  background: var(--info-bg);
+}
+
+.loop::before,
+.loop strong {
+  color: var(--info-fg);
+}
+
+.loop small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+@container (max-width: 460px) {
+  .lifecycle li {
+    grid-template-columns: 2ch 1fr;
+    row-gap: 4px;
+    padding: 12px;
+  }
+
+  .lifecycle li > span {
+    grid-column: 2;
+  }
+}
+
+.diagram {
+  grid-template-columns: 8% 1fr 8%;
+  grid-template-rows: repeat(5, 1fr);
+  row-gap: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.diagram > div {
+  grid-column: 2;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: clamp(53px, 10.6cqw, 60px);
+  border: 1px solid var(--border-brand);
+  border-radius: var(--radius-2xl);
+  background: var(--bg-brand-subtle);
+  color: var(--text-primary);
+  font-size: clamp(14px, 3.35cqw, 19px);
+  letter-spacing: -0.02em;
+}
+
+.sub {
+  font-size: 0.8em;
+  font-weight: 450;
+  opacity: 0.6;
+}
+
+.platforms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2cqw;
+}
+
+.platforms .block {
+  line-height: 1.2;
+  text-align: center;
+}
+
+.boundary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: clamp(14px, 3.15cqw, 18px);
+}
+
+.boundary::before,
+.boundary::after {
+  content: '';
+  width: 32%;
+  border-top: 2px dashed var(--text-tertiary);
+}
+
+.left,
+.right {
+  place-self: center;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  font-size: clamp(11.5px, 2.52cqw, 14px);
+  font-weight: 450;
+  color: var(--text-secondary);
+}
+
+.left {
+  grid-column: 1;
+  transform: rotate(180deg);
+}
+
+.right {
+  grid-column: 3;
+}
+
+.boundary ~ span {
+  grid-row: 3 / -1;
+}
+
+.browser {
+  grid-template-rows: repeat(4, 1fr);
+}
+
+.browser .platforms {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.browser .platforms .block {
+  font-size: clamp(12px, 2.85cqw, 16px);
+  line-height: 1.2;
+  text-align: center;
+}
+
+.browser .boundary {
+  white-space: nowrap;
+}
+
+.frames {
+  margin: 24px auto;
+  overflow-x: auto;
+}
+
+.frameDiagram {
+  min-width: 640px;
+  aspect-ratio: 1445.53 / 954;
+  background: url('./render-loop-light.svg') center / contain no-repeat;
+}
+
+:global([data-theme="dark"]) .frameDiagram {
+  background-image: url('./render-loop-dark.svg');
+}
+
+.threadDiagramWrap {
+  margin: 24px 0;
+  overflow-x: auto;
+}
+
+.threadSvg {
+  display: block;
+  width: 100%;
+  min-width: 600px;
+  height: auto;
+  font-family: var(--font-sans, inherit);
+}
+
+.lifeline {
+  stroke: var(--thread-border);
+  stroke-width: 6;
+  stroke-linecap: round;
+  opacity: 0.2;
+}
+
+.groupFrame {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: 0.7;
+}
+
+.groupRuntime {
+  stroke: #b26a00;
+  opacity: 0.65;
+}
+
+.groupHost {
+  stroke: #0b7da3;
+  opacity: 0.65;
+}
+
+.groupLabel {
+  fill: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.groupRuntimeLabel {
+  fill: #b26a00;
+}
+
+.groupHostLabel {
+  fill: #0b7da3;
+}
+
+:global([data-theme="dark"]) .groupRuntime {
+  stroke: #fbc366;
+}
+
+:global([data-theme="dark"]) .groupRuntimeLabel {
+  fill: #fbc366;
+}
+
+:global([data-theme="dark"]) .groupHost {
+  stroke: #6bd5f5;
+}
+
+:global([data-theme="dark"]) .groupHostLabel {
+  fill: #6bd5f5;
+}
+
+.svgBox {
+  fill: var(--thread-bg);
+  stroke: var(--thread-border);
+  stroke-width: 1.25;
+}
+
+.svgBoxTitle {
+  fill: var(--thread-fg);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.svgBoxSub {
+  fill: var(--text-secondary);
+  font-size: 11px;
+}
+
+.commBoxSync {
+  fill: var(--bg-subtle);
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+}
+
+.commBoxAsync {
+  fill: var(--bg-subtle);
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 3;
+}
+
+.commTitle {
+  fill: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.commTag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  fill: var(--text-secondary);
+}
+
+.commSub {
+  fill: var(--text-secondary);
+  font-size: 11px;
+}
+
+.arrowSync {
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+}
+
+.arrowAsync {
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.arrowHead,
+.arrowDot {
+  fill: var(--text-secondary);
+}
+
+.legendText {
+  fill: var(--text-secondary);
+  font-size: 11px;
+}
+
+.threadJs {
+  --thread-bg: #f1f0ff;
+  --thread-border: #5340d9;
+  --thread-fg: #5340d9;
+}
+
+.threadBg {
+  --thread-bg: var(--bg-subtle);
+  --thread-border: var(--border-strong);
+  --thread-fg: var(--text-primary);
+}
+
+.threadMain {
+  --thread-bg: #eaf8fd;
+  --thread-border: #0b7da3;
+  --thread-fg: #0b7da3;
+}
+
+:global([data-theme="dark"]) .threadJs {
+  --thread-bg: #1f1f37;
+  --thread-border: #9898fd;
+  --thread-fg: #9898fd;
+}
+
+:global([data-theme="dark"]) .threadMain {
+  --thread-bg: #132b3b;
+  --thread-border: #6bd5f5;
+  --thread-fg: #6bd5f5;
+}

@@ -1,0 +1,56 @@
+---
+title: VirtualKeyboard
+---
+
+Open a text editing session from a tap handler.
+
+```ts
+import { VirtualKeyboard } from 'uno'
+
+VirtualKeyboard.open({
+  input_value: '',
+  input_placeholder: 'Player name',
+  input_max_length: 20,
+  onInputSubmit: name => console.log(name),
+})
+```
+
+## Methods
+
+| Method | Behavior |
+| --- | --- |
+| `open(options)` | Starts or replaces the current session |
+| `close()` | Ends editing without firing `onInputBlur` |
+| `status()` | Returns the current keyboard and input rectangles |
+
+On iOS and Android, move between inputs by calling `open()` again. Calling `close()` first dismisses the keyboard.
+
+## VirtualKeyboardOptions
+
+| Option | Value |
+| --- | --- |
+| `input_value` | Required initial string |
+| `input_placeholder` | Hint for empty text |
+| `input_visible` | Show the native input bar, default `true` |
+| `input_secure` | Mask the text, default `false` |
+| `input_max_length` | Maximum length for edits |
+| `appearance` | `default`, `dark` or `light` |
+| `keyboard_mode` | `text`, `numeric`, `decimal` or `email` |
+| `keyboard_enter_key_hint` | `done`, `enter`, `go`, `next`, `search` or `send` |
+| `onInputChange`, `onInputSubmit`, `onInputBlur` | Receive the current string |
+| `onInputSelectionChange` | Receives `{ start, end }` in UTF-16 code units |
+| `onKeyboardChange` | Receives `VirtualKeyboardStatus` on keyboard geometry changes |
+| `getInputElement` | Web only: returns `{ element, getStatus }` for a custom `HTMLInputElement` |
+
+TypeScript types `VirtualKeyboardOptions`, `VirtualKeyboardStatus` and `VirtualKeyboardInputStatus` are exported alongside `VirtualKeyboard`.
+
+## Layout
+
+```ts
+const { keyboard_height, input_height } = VirtualKeyboard.status()
+const available_height = innerHeight - keyboard_height - input_height
+```
+
+Each rectangle has `visible`, `screen_x`, `screen_y`, `width` and `height` fields prefixed with `keyboard_` or `input_`. Hidden rectangles have zero dimensions.
+
+On the web, keyboard metrics require `navigator.virtualKeyboard`. To use a custom input element, pass `getInputElement(options)` returning `{ element, getStatus }`. Attach the element before opening and return its input rectangle in CSS pixels from `getStatus()`.

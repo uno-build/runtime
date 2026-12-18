@@ -1,0 +1,31 @@
+---
+title: Images
+---
+
+Use `createImageBitmap()` to decode a texture from a `Blob`, `ImageBitmap`, `HTMLImageElement` or `OffscreenCanvas`.
+
+```js
+const response = await fetch('assets/player.png')
+const bitmap = await createImageBitmap(await response.blob())
+```
+
+[Fetch](./fetch.mdx) reads the same relative path on iOS and the web.
+
+## Image elements
+
+```js
+const image = new Image()
+image.src = 'assets/player.png'
+await image.decode()
+console.log(image.naturalWidth, image.naturalHeight)
+```
+
+`Image` uses [fetch](./fetch.mdx). Each new `src` starts a fresh load. Listen for `load` and `error` or await `decode()`.
+
+## Limitations
+
+- `createImageBitmap()` accepts `imageOrientation`, `premultiplyAlpha` and `colorSpaceConversion`. Cropping and resizing are unsupported.
+- `OffscreenCanvas.getContext('2d')` supports `drawImage()`, `getImageData()` and `putImageData()`. Use integer positions and unscaled images.
+- `ImageData` uses sRGB and `rgba-unorm8`.
+
+Call `close()` on a bitmap after its last use.

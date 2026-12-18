@@ -1,0 +1,19 @@
+---
+title: App
+---
+
+Read the version of the running application bundle.
+
+```ts
+import { App } from 'uno'
+
+console.log(App.version)
+```
+
+The CLI reads `version` from `uno.config.json` when bundling. Rebuild the bundle after changing it.
+
+| Property | Type | Value |
+| --- | --- | --- |
+| `version` | `string` or `undefined` | App version, such as `'1.0.0'`, when configured |
+
+The version of the runtime package is tracked separately in `package.json`.

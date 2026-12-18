@@ -1,0 +1,23 @@
+---
+title: Canvas
+---
+
+The Canvas API provides access to the display canvas.
+
+```ts
+import { Canvas } from 'uno'
+
+const canvas = Canvas.init()
+const context = canvas.getContext('webgpu')
+```
+
+## Canvas.init()
+
+| Platform | Behavior |
+| --- | --- |
+| Native | Returns the single window canvas. Repeated calls return the same element. |
+| Web | Uses the supplied element or the first `canvas` in the document. Throws if none exists. |
+
+On the web, `Canvas.init(element)` routes context requests on that element to WebGPU.
+
+See [Canvas](../web-apis/canvas.mdx) for sizing and [WebGPU](../web-apis/webgpu.mdx) for device setup.

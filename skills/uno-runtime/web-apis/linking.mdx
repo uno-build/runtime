@@ -1,0 +1,18 @@
+---
+title: Linking
+---
+
+`window.open()` asks the operating system to open a URL with the appropriate app.
+
+```js
+window.open('https://uno.build/')
+window.open('mailto:hello@example.com')
+```
+
+Include the scheme. A custom scheme needs an installed app that handles it.
+
+## Limitations
+
+On native, `target` and `features` are ignored. The return value is always `null`, even when the URL opens successfully. Invalid URLs throw a `SyntaxError` DOMException.
+
+This API handles outgoing links only.

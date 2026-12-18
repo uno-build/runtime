@@ -1,0 +1,31 @@
+---
+title: Globals
+---
+
+On native, `window`, `self` and `globalThis` refer to the same JavaScript global object.
+
+| API | Supported behavior |
+| --- | --- |
+| `window` | Events, viewport size, device pixel ratio and [opening URLs](./linking.mdx) |
+| `queueMicrotask(callback)` | Run a callback after the current stack clears, before the next task |
+| `document` | Visibility, events and creation of `img` elements |
+| `URL` | Parse URLs and manage blob URLs with `URL.createObjectURL(blob)` and `URL.revokeObjectURL(url)` |
+| `Blob` | Store bytes, slice them and read them as text or an array buffer |
+| `AbortController`, `AbortSignal` | Cancel work with `abort()`, combine signals with `AbortSignal.any()` and set timeouts with `AbortSignal.timeout()` |
+| `DOMRect`, `DOMRectReadOnly` | Create rectangles with `fromRect()` and read their bounds |
+| `DOMException` | Named errors from Web APIs |
+| `TextDecoder` | Decode UTF-8 bytes with `new TextDecoder().decode(bytes)` |
+
+## Error handling
+
+- `reportError(error)` reports an exception to `window.onerror` and the native host.
+- `window.onerror(message, source, line, column, error)` receives the module name as `source`. Line and column are undefined.
+- `window.onunhandledrejection` receives the rejected value in `event.reason`.
+
+## Limitations
+
+The runtime has one window, with no document tree or CSS engine. Use [Canvas.init()](../api/canvas.mdx) for the display and [new Image()](./images.mdx) for images. Creating a canvas with `document.createElement('canvas')` throws `NotSupportedError`.
+
+`URLSearchParams`, `URL.searchParams` and `Blob.stream()` are unavailable.
+
+For uno UI, the CLI replaces `yoga-layout/load` with native Yoga. The browser uses the WebAssembly version.

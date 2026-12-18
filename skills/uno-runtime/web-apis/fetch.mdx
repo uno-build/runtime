@@ -1,0 +1,37 @@
+---
+title: Fetch
+---
+
+`fetch()` resolves when headers arrive. Check `response.ok` before reading the body. A missing bundled asset returns a 404 response.
+
+```js
+const response = await fetch('assets/level.json', {
+  signal: AbortSignal.timeout(5000),
+})
+if (!response.ok) throw new Error(String(response.status))
+const level = await response.json()
+```
+
+## Native URLs
+
+| URL | Source |
+| --- | --- |
+| Relative path or `uno://localhost/` | Bundled assets |
+| `http:` or `https:` | Network |
+| `data:` | Inline bytes |
+| `blob:` | Blob registered with `URL.createObjectURL()` |
+| `file:` | Rejects with `TypeError` |
+
+## Request and Response
+
+- `Request` accepts `method`, `headers`, `body`, `credentials` and `signal`. Use `credentials: 'include'` for network cookies.
+- `Headers` supports iteration and case-insensitive lookups. Response headers from `fetch()` are read-only.
+- Read a body once with `json()`, `text()`, `blob()`, `bytes()` or `arrayBuffer()`. Clone the response before reading it twice.
+
+## Limitations
+
+- No streaming `body` or `FormData`.
+- `Request` ignores `mode`, `cache` and `redirect`.
+- Native requests allow header names that browsers reserve.
+
+See [Fetch on MDN](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API).
